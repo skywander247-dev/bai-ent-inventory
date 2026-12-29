@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="白耳盤點系統" />
-  <title>白耳鼻喉科｜行動藥品盤點系統 v5.4</title>
+  <title>白耳鼻喉科｜行動藥品盤點系統 v5.5</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -44,7 +44,7 @@
         <div class="flex items-center gap-1.5 min-w-0">
           <span class="bg-emerald-500 text-slate-950 font-black px-1.5 py-0.5 rounded text-[11px] tracking-wider shrink-0">ENT</span>
           <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">白耳鼻喉科｜藥品盤點</h1>
-          <span class="bg-amber-400 text-slate-950 font-mono text-[11px] font-black px-1.5 py-0.5 rounded shadow shrink-0">v5.4</span>
+          <span class="bg-amber-400 text-slate-950 font-mono text-[11px] font-black px-1.5 py-0.5 rounded shadow shrink-0">v5.5</span>
         </div>
         <div class="flex items-center gap-1 shrink-0">
           <button type="button" onclick="forceHardReload()" class="bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-[11px] font-bold px-2 py-1.5 rounded-lg flex items-center gap-1 shadow transition">
@@ -82,6 +82,9 @@
 
       <!-- 7天前待盤批號快捷按鈕列 -->
       <div id="globalStaleBanner"></div>
+
+      <!-- v5.5 實盤低庫存（低於 2 個月消耗量）可折疊預警列 -->
+      <div id="globalLowStockBanner"></div>
 
       <!-- 搜尋與語音控制卡 -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3">
@@ -138,7 +141,7 @@
         <div id="voiceStatusBar" class="mt-2 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs flex items-center justify-between gap-2 transition-all">
           <div class="flex items-center gap-1.5">
             <span id="voiceStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block shrink-0"></span>
-            <span id="voiceStatusText" class="font-bold text-slate-600 leading-snug">[v5.4 語音待命] 可點上方「🎤 開始語音搜藥」，或直接點數量/效期格內的「🎤」念單一數字！</span>
+            <span id="voiceStatusText" class="font-bold text-slate-600 leading-snug">[v5.5 語音待命] 可點上方「🎤 開始語音搜藥」，或直接點數量/效期格內的「🎤」念單一數字！</span>
           </div>
         </div>
 
@@ -206,6 +209,7 @@
             <button type="button" onclick="setListFilter('DONE')" id="filterBtn-DONE" class="px-2 py-1 rounded-lg text-slate-600">已盤點</button>
             <button type="button" onclick="setListFilter('STALE')" id="filterBtn-STALE" class="px-2 py-1 rounded-lg text-amber-800">⏳7天前</button>
             <button type="button" onclick="setListFilter('NEAR_EXPIRY')" id="filterBtn-NEAR_EXPIRY" class="px-2 py-1 rounded-lg text-rose-700">⚠️近效期</button>
+            <button type="button" onclick="setListFilter('LOW_STOCK')" id="filterBtn-LOW_STOCK" class="px-2 py-1 rounded-lg text-red-700">📦低庫存</button>
             <button type="button" onclick="setListFilter('PENDING')" id="filterBtn-PENDING" class="px-2 py-1 rounded-lg text-slate-600">未盤點</button>
           </div>
         </div>
@@ -248,7 +252,7 @@
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
         <h2 class="text-base font-bold text-slate-800">📊 匯出盤點 Excel 報表 (.xlsx)</h2>
         <p class="text-xs text-slate-600 mt-1 leading-relaxed">
-          包含 4 個工作表：<strong>1_效期批號明細表</strong>（依樓層分組、含各批獨立最後盤點日、單位、月消耗量、120天近效期與屆效前30天耗用評估）、<strong>2_單品總量彙總表</strong>、<strong>3_歷次複盤修改紀錄</strong>、以及 <strong>4_近效期與耗用預警專表</strong>。
+          包含 5 個工作表：<strong>1_效期批號明細表</strong>（依樓層分組、含各批獨立最後盤點日、單位、月消耗量、120天近效期與屆效前30天耗用評估）、<strong>2_單品總量彙總表</strong>、<strong>3_歷次複盤修改紀錄</strong>、<strong>4_近效期與耗用預警專表</strong>，以及 <strong>5_低庫存採購預警表</strong>（實盤低於 2 個月消耗量）。2_單品總量彙總表另含理論剩餘量、差異、安全線與可供應月數。
         </p>
         <button type="button" onclick="exportToExcel()" class="mt-3 w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow flex items-center justify-center gap-2 text-sm transition">
           <span>📥 立即下載 Excel 盤點報表 (.xlsx)</span>
@@ -517,6 +521,7 @@
     let currentListFilter = "ALL";
     let currentStaleFloorFilter = "ALL";
     let isGlobalAlertExpanded = false;
+    let isGlobalLowStockExpanded = false;
     let activeTabName = "scan";
     // 7天前待盤清單中的暫存草稿（key: `${drugId}::${uid}`）
     let staleDrafts = {};
@@ -883,6 +888,7 @@
     function toggleGlobalAlertExpand() {
       isGlobalAlertExpanded = !isGlobalAlertExpanded;
       renderGlobalNearExpiryBanner();
+      renderGlobalLowStockBanner();
     }
 
     function renderGlobalNearExpiryBanner() {
@@ -1096,6 +1102,7 @@
       document.getElementById("workingDateInput").value = appState.workingDate;
       updateDefaultFloorUI();
       renderGlobalNearExpiryBanner();
+      renderGlobalLowStockBanner();
       renderGlobalStaleBannerAndBadge();
       renderQuickDrugPills();
 
@@ -1114,6 +1121,7 @@
         if (dateInput) dateInput.value = currentRealToday;
         saveState();
         renderGlobalNearExpiryBanner();
+      renderGlobalLowStockBanner();
         renderGlobalStaleBannerAndBadge();
         if (currentSelectedId) renderActiveDrugCard(currentSelectedId);
         renderStaleBatchesList();
@@ -1153,6 +1161,7 @@
         appState.workingDate = val;
         saveState();
         renderGlobalNearExpiryBanner();
+      renderGlobalLowStockBanner();
         renderGlobalStaleBannerAndBadge();
         if (currentSelectedId) renderActiveDrugCard(currentSelectedId);
         renderStaleBatchesList();
@@ -1220,6 +1229,197 @@
         }
       });
       return { totalNumeric, floor1Numeric, floor3Numeric, textNotes };
+    }
+
+
+    // =========================================================================
+    // 5B. v5.5 跨日理論剩餘量核對與實盤低庫存（2 個月）預警引擎
+    // 理論基準：history 中最後一筆 date < workingDate 的跨日快照（同日分樓層盤點不歸零）
+    // 低庫存：僅針對實盤數字總量 < 2 × 月消耗量，不做理論預估低庫存
+    // =========================================================================
+    function evaluateLowStock(drug, batches) {
+      const monthlyUsage = parseMonthlyUsageVal(drug?.monthlyUsage);
+      if (monthlyUsage === null || monthlyUsage <= 0) return null;
+      const countedBatches = (batches || []).filter(b => String(b.qty ?? "").trim() !== "");
+      if (countedBatches.length === 0) return null; // 未盤點不誤報
+      const liveTotal = calculateBatchStats(countedBatches).totalNumeric;
+      const threshold = monthlyUsage * 2;
+      const onlyOpened = liveTotal === 0 && countedBatches.some(b => !isStrictNumericQty(String(b.qty ?? "").trim()));
+      return {
+        liveTotal,
+        monthlyUsage,
+        threshold,
+        monthsSupply: liveTotal / monthlyUsage,
+        gap: Math.max(0, threshold - liveTotal),
+        isLow: liveTotal < threshold - 1e-9,
+        onlyOpened
+      };
+    }
+
+    function getTheoryCheck(drug, rec, liveBatches) {
+      const monthlyUsage = parseMonthlyUsageVal(drug?.monthlyUsage);
+      if (monthlyUsage === null || monthlyUsage <= 0) return null;
+      const historyList = (rec && Array.isArray(rec.history)) ? rec.history : [];
+      let baseEntry = null;
+      historyList.forEach(h => {
+        if (h && typeof h.date === "string" && h.date < appState.workingDate && Array.isArray(h.batches)) {
+          if (!baseEntry || h.date >= baseEntry.date) baseEntry = h;
+        }
+      });
+      if (!baseEntry) return null; // 無跨日歷史基準，不顯示、不誤報
+      const baseTotal = calculateBatchStats(baseEntry.batches).totalNumeric;
+      const daysElapsed = getDaysSinceDate(baseEntry.date, appState.workingDate);
+      if (daysElapsed === null || daysElapsed <= 0) return null;
+      const dailyRate = monthlyUsage / 30;
+      const expectedUsed = dailyRate * daysElapsed;
+      const theoRemaining = Math.max(0, baseTotal - expectedUsed);
+      const liveTotal = calculateBatchStats(liveBatches || []).totalNumeric;
+      const diff = liveTotal - theoRemaining;
+      const denom = Math.max(theoRemaining, baseTotal);
+      const diffRatio = denom > 0 ? Math.abs(diff) / denom : 0;
+      const isAlert = Math.abs(diff) > 1 && diffRatio > 0.25;
+      return {
+        baseDate: baseEntry.date,
+        baseTotal,
+        daysElapsed,
+        monthlyUsage,
+        expectedUsed,
+        theoRemaining,
+        liveTotal,
+        diff,
+        diffRatio,
+        isAlert
+      };
+    }
+
+    function getAllLowStockAlerts() {
+      const items = [];
+      appState.drugs.forEach(d => {
+        const rec = appState.records[d.id];
+        if (!rec || !Array.isArray(rec.batches) || rec.batches.length === 0) return;
+        const low = evaluateLowStock(d, rec.batches);
+        if (low && low.isLow) items.push({ drug: d, low });
+      });
+      items.sort((a, b) => a.low.monthsSupply - b.low.monthsSupply);
+      return items;
+    }
+
+    function toggleGlobalLowStockExpand() {
+      isGlobalLowStockExpanded = !isGlobalLowStockExpanded;
+      renderGlobalLowStockBanner();
+    }
+
+    function renderGlobalLowStockBanner() {
+      const container = document.getElementById("globalLowStockBanner");
+      if (!container) return;
+      const items = getAllLowStockAlerts();
+      if (items.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs flex items-center justify-between">
+            <span class="font-bold text-slate-600">📦 低庫存監控：目前無實盤低於 2 個月消耗量品項</span>
+          </div>
+        `;
+        return;
+      }
+      const listHtml = items.map(item => {
+        const d = item.drug, low = item.low;
+        const unitLabel = d.unit ? ` ${escapeHtml(d.unit)}` : "";
+        return `
+          <div onclick="selectDrugById('${escapeQuotes(d.id)}', true)" class="bg-white border border-red-300 hover:border-red-500 rounded-xl p-2.5 cursor-pointer shadow-sm transition">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="bg-slate-900 text-amber-300 font-mono font-black text-xs px-2 py-0.5 rounded">${escapeHtml(d.code)}</span>
+                <span class="font-black text-sm text-slate-900">${escapeHtml(d.name)}</span>
+                ${low.onlyOpened ? `<span class="bg-red-600 text-white px-1.5 py-0.5 rounded text-[10px] font-black">僅剩已開封品</span>` : ""}
+              </div>
+              <span class="text-[11px] font-black text-red-700 shrink-0">可供應 ${formatNumSmart(low.monthsSupply, 2)} 個月</span>
+            </div>
+            <div class="mt-1 text-[11px] font-bold text-slate-700">
+              實盤：<strong class="text-red-700">${formatNumSmart(low.liveTotal)}${unitLabel}</strong>
+              ｜月消耗：${formatNumSmart(low.monthlyUsage)}${unitLabel}/月
+              ｜安全線(2個月)：${formatNumSmart(low.threshold)}${unitLabel}
+              ｜缺口：${formatNumSmart(low.gap)}${unitLabel}
+            </div>
+          </div>
+        `;
+      }).join("");
+      container.innerHTML = `
+        <div class="bg-red-50 border-2 border-red-500 rounded-2xl p-3 shadow-sm">
+          <div class="flex items-center justify-between gap-2 cursor-pointer" onclick="toggleGlobalLowStockExpand()">
+            <div class="flex items-center gap-1.5">
+              <span class="text-base">📦</span>
+              <div>
+                <div class="text-xs sm:text-sm font-black text-red-900">🔴 實盤低庫存預警：共 ${items.length} 品項低於 2 個月消耗量</div>
+                <div class="text-[11px] font-bold text-red-700">基準日 ${escapeHtml(appState.workingDate)}｜點此展開查看清單，點品項跳至盤點卡</div>
+              </div>
+            </div>
+            <button type="button" class="bg-red-600 text-white text-xs font-black px-2.5 py-1 rounded-lg shrink-0">
+              ${isGlobalLowStockExpanded ? "收合 ▲" : "展開 ▼"}
+            </button>
+          </div>
+          <div class="${isGlobalLowStockExpanded ? 'mt-2.5 space-y-2 max-h-64 overflow-y-auto pr-0.5' : 'hidden'}">
+            ${listHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    // 盤點卡：理論核對列 + 2 個月安全庫存標籤（僅提示，絕不阻擋存檔）
+    function buildTheoryAndLowStockHtml(drug, liveBatches) {
+      const rec = appState.records[drug.id];
+      const unitLabel = drug.unit ? ` ${escapeHtml(drug.unit)}` : "";
+      let html = "";
+
+      const low = evaluateLowStock(drug, liveBatches);
+      if (low) {
+        if (low.isLow) {
+          html += `
+            <div class="mb-2.5 bg-red-50 border-2 border-red-500 rounded-xl p-2.5 shadow-sm">
+              <div class="text-xs font-black text-red-900">🔴 實盤低庫存：低於 2 個月消耗量${low.onlyOpened ? "（僅剩已開封品）" : ""}</div>
+              <div class="mt-0.5 text-[11px] font-bold text-red-800">
+                實盤 ${formatNumSmart(low.liveTotal)}${unitLabel}｜月消耗 ${formatNumSmart(low.monthlyUsage)}${unitLabel}/月
+                ｜安全線(2個月) ${formatNumSmart(low.threshold)}${unitLabel}
+                ｜可供應 ${formatNumSmart(low.monthsSupply, 2)} 個月｜缺口 ${formatNumSmart(low.gap)}${unitLabel}
+              </div>
+            </div>`;
+        } else {
+          html += `
+            <div class="mb-2.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+              <span class="text-[11px] font-bold text-slate-600">📦 安全庫存：實盤 ${formatNumSmart(low.liveTotal)}${unitLabel}｜安全線(2個月) ${formatNumSmart(low.threshold)}${unitLabel}｜可供應 ${formatNumSmart(low.monthsSupply, 2)} 個月 ✓</span>
+            </div>`;
+        }
+      }
+
+      const theo = getTheoryCheck(drug, rec, liveBatches);
+      if (theo) {
+        const diffDisp = `${theo.diff > 0 ? "+" : ""}${formatNumSmart(theo.diff, 2)}`;
+        if (theo.isAlert) {
+          const hint = theo.diff > 0
+            ? "實盤高於理論值，可能已進貨或多算，請核對"
+            : "實盤低於理論值，可能漏盤或多耗，請核對";
+          html += `
+            <div class="mb-2.5 bg-amber-100 border-2 border-amber-500 rounded-xl p-2.5 shadow-sm">
+              <div class="text-xs font-black text-amber-950">🟠 理論剩餘量核對差異警示（誤差超過 25% 且超過 1 單位）</div>
+              <div class="mt-0.5 text-[11px] font-bold text-amber-900">
+                基準 ${escapeHtml(theo.baseDate)}：${formatNumSmart(theo.baseTotal)}${unitLabel}
+                ｜經過 ${theo.daysElapsed} 天｜理論剩餘 ${formatNumSmart(theo.theoRemaining, 2)}${unitLabel}
+                ｜實盤 ${formatNumSmart(theo.liveTotal)}${unitLabel}｜差異 ${diffDisp}${unitLabel}（${formatNumSmart(theo.diffRatio * 100, 1)}%）
+              </div>
+              <div class="mt-0.5 text-[11px] font-black text-amber-950">${hint}（僅提示，不阻擋存檔）</div>
+            </div>`;
+        } else {
+          html += `
+            <div class="mb-2.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+              <span class="text-[11px] font-bold text-slate-600">🧮 理論核對：基準 ${escapeHtml(theo.baseDate)} ${formatNumSmart(theo.baseTotal)}${unitLabel}｜經過 ${theo.daysElapsed} 天｜理論剩餘 ${formatNumSmart(theo.theoRemaining, 2)}${unitLabel}｜實盤 ${formatNumSmart(theo.liveTotal)}${unitLabel}｜差異 ${diffDisp}${unitLabel}</span>
+            </div>`;
+        }
+      } else if (rec && Array.isArray(rec.batches) && rec.batches.length > 0 && parseMonthlyUsageVal(drug.monthlyUsage) > 0) {
+        html += `
+          <div class="mb-2.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+            <span class="text-[11px] font-bold text-slate-500">🧮 理論核對：尚無跨日盤點基準（下次跨日盤點後自動推算）</span>
+          </div>`;
+      }
+      return html;
     }
 
     // =========================================================================
@@ -1413,7 +1613,7 @@
         statusBar.className = "mt-2 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs flex items-center justify-between gap-2";
         statusDot.className = "w-2.5 h-2.5 rounded-full bg-slate-400 inline-block shrink-0";
         statusText.className = "font-bold text-slate-600 leading-snug";
-        statusText.textContent = message || "[v5.4 語音待命] 可點「🎤 開始語音搜藥」，或點數量/效期格內的「🎤」念單一數字！";
+        statusText.textContent = message || "[v5.5 語音待命] 可點「🎤 開始語音搜藥」，或點數量/效期格內的「🎤」念單一數字！";
       }
       refreshFieldMicButtonsUI();
     }
@@ -1987,7 +2187,7 @@
     }
 
     // =========================================================================
-    // 8. 選中藥品並渲染專屬盤點卡（v5.4 同樓層群組排列 ＋ 7天前黃底紅字 ＋ 跨樓層警示）
+    // 8. 選中藥品並渲染專屬盤點卡（v5.5 同樓層群組排列 ＋ 7天前黃底紅字 ＋ 跨樓層警示）
     // =========================================================================
     function buildEditingBatchesFromRecord(drugId) {
       const existingRecord = appState.records[drugId];
@@ -2051,6 +2251,7 @@
       drug.monthlyUsage = parseMonthlyUsageVal(usageRaw);
       saveState();
       renderGlobalNearExpiryBanner();
+      renderGlobalLowStockBanner();
       renderActiveDrugCard(drug.id);
       renderOverviewList();
       showToast(`✅ 已更新「${drug.name}」單位：${drug.unit || '未設'}｜月消耗量：${drug.monthlyUsage ?? '未設'}`);
@@ -2486,6 +2687,8 @@
           ${siblingSwitchBar}
           ${previousReviewBanner}
 
+          <div id="liveTheoryLowStockContainer">${buildTheoryAndLowStockHtml(drug, editingBatches)}</div>
+
           <div id="liveDrugNearExpiryContainer">${liveNearExpiryHtml}</div>
 
           <!-- 依樓層群組排列之各批次卡片列表 -->
@@ -2713,6 +2916,10 @@
       if (drug && alertBoxContainer) {
         alertBoxContainer.innerHTML = buildLiveNearExpiryAlertBoxHtml(drug, editingBatches);
       }
+      const theoryLowContainer = document.getElementById("liveTheoryLowStockContainer");
+      if (drug && theoryLowContainer) {
+        theoryLowContainer.innerHTML = buildTheoryAndLowStockHtml(drug, editingBatches);
+      }
     }
 
     function addBatchRow() {
@@ -2776,6 +2983,7 @@
 
       preserveScroll(() => {
         renderGlobalNearExpiryBanner();
+      renderGlobalLowStockBanner();
         renderGlobalStaleBannerAndBadge();
         renderQuickDrugPills();
         renderActiveDrugCard(currentSelectedId);
@@ -2892,6 +3100,7 @@
 
       preserveScroll(() => {
         renderGlobalNearExpiryBanner();
+      renderGlobalLowStockBanner();
         renderGlobalStaleBannerAndBadge();
         renderQuickDrugPills();
         renderActiveDrugCard(drug.id);
@@ -3303,6 +3512,7 @@
 
       preserveScroll(() => {
         renderGlobalNearExpiryBanner();
+      renderGlobalLowStockBanner();
         renderGlobalStaleBannerAndBadge();
         renderQuickDrugPills();
         if (drugId === currentSelectedId) renderActiveDrugCard(currentSelectedId);
@@ -3352,6 +3562,7 @@
 
       preserveScroll(() => {
         renderGlobalNearExpiryBanner();
+      renderGlobalLowStockBanner();
         renderGlobalStaleBannerAndBadge();
         renderQuickDrugPills();
         if (drugId === currentSelectedId) renderActiveDrugCard(currentSelectedId);
@@ -3366,18 +3577,22 @@
     // =========================================================================
     function setListFilter(filter) {
       currentListFilter = filter;
-      ["ALL", "DONE", "STALE", "NEAR_EXPIRY", "PENDING"].forEach(k => {
+      ["ALL", "DONE", "STALE", "NEAR_EXPIRY", "LOW_STOCK", "PENDING"].forEach(k => {
         const btn = document.getElementById(`filterBtn-${k}`);
         if (!btn) return;
         if (k === filter) {
           btn.className = k === "NEAR_EXPIRY"
             ? "px-2 py-1 rounded-lg bg-rose-600 text-white shadow-sm"
+            : k === "LOW_STOCK"
+              ? "px-2 py-1 rounded-lg bg-red-600 text-white shadow-sm"
             : k === "STALE"
               ? "px-2 py-1 rounded-lg bg-amber-500 text-slate-950 shadow-sm"
               : "px-2 py-1 rounded-lg bg-white text-slate-800 shadow-sm";
         } else {
           btn.className = k === "NEAR_EXPIRY"
             ? "px-2 py-1 rounded-lg text-rose-700"
+            : k === "LOW_STOCK"
+              ? "px-2 py-1 rounded-lg text-red-700"
             : k === "STALE"
               ? "px-2 py-1 rounded-lg text-amber-800"
               : "px-2 py-1 rounded-lg text-slate-600";
@@ -3415,6 +3630,10 @@
         if (currentListFilter === "DONE" && !hasRec) return false;
         if (currentListFilter === "STALE" && !hasStale) return false;
         if (currentListFilter === "NEAR_EXPIRY" && !hasNear) return false;
+        if (currentListFilter === "LOW_STOCK") {
+          const lowInfo = hasRec ? evaluateLowStock(d, r.batches) : null;
+          if (!lowInfo || !lowInfo.isLow) return false;
+        }
         if (currentListFilter === "PENDING" && hasRec) return false;
         if (kw && !d.code.toUpperCase().includes(kw) && !d.name.toUpperCase().includes(kw)) return false;
         return true;
@@ -3475,6 +3694,7 @@
                 <span class="font-black text-sm text-slate-900">${escapeHtml(d.name)}</span>
                 ${d.unit ? `<span class="text-[10px] bg-slate-200 text-slate-700 px-1.5 py-0.2 rounded font-bold">單位:${escapeHtml(d.unit)}</span>` : ""}
                 ${d.monthlyUsage !== null ? `<span class="text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-200 px-1.5 py-0.2 rounded font-bold">月耗:${d.monthlyUsage}${unitLabel}</span>` : ""}
+                ${(() => { const li = hasRec ? evaluateLowStock(d, rec.batches) : null; return (li && li.isLow) ? `<span class="text-[10px] bg-red-600 text-white px-1.5 py-0.2 rounded font-black">📦低庫存 可供應${formatNumSmart(li.monthsSupply, 2)}個月${li.onlyOpened ? "・僅剩已開封品" : ""}</span>` : ""; })()}
               </div>
               <div class="text-right shrink-0">
                 ${hasRec ? `<span class="text-xs font-black text-emerald-700">總量：${stats.totalNumeric}${unitLabel}</span><span class="block text-[10px] text-slate-500">1樓:${stats.floor1Numeric} / 3樓:${stats.floor3Numeric}</span>` : `<span class="text-xs font-bold text-slate-400">未盤點</span>`}
@@ -3500,7 +3720,7 @@
         return;
       }
 
-      const detailRows = [], summaryRows = [], historyRows = [], nearExpiryRows = [];
+      const detailRows = [], summaryRows = [], historyRows = [], nearExpiryRows = [], lowStockRows = [];
       const refDate = appState.workingDate;
 
       appState.drugs.forEach(d => {
@@ -3571,6 +3791,23 @@
             ? riskyEvals.map(e => `[效期${e.rawExpiry}/剩${e.daysToExpiry}天] ${e.depletionTextPlain}`).join(" ｜ ")
             : "無近效期批次";
 
+          const theoInfo = getTheoryCheck(d, rec, sortedBatches);
+          const lowInfo = evaluateLowStock(d, sortedBatches);
+          if (lowInfo && lowInfo.isLow) {
+            lowStockRows.push({
+              "評估基準日": refDate,
+              "藥品代碼": d.code,
+              "藥品名稱": d.name,
+              "盤點的數量計算單位": unitStr,
+              "實盤數字總量": formatNumSmart(lowInfo.liveTotal),
+              "藥品的月消耗量": formatNumSmart(lowInfo.monthlyUsage),
+              "安全線(2個月消耗量)": formatNumSmart(lowInfo.threshold),
+              "缺口(安全線-實盤)": formatNumSmart(lowInfo.gap),
+              "可供應月數": formatNumSmart(lowInfo.monthsSupply, 2),
+              "備註": lowInfo.onlyOpened ? "僅剩已開封品（數字庫存為 0）" : "實盤低於 2 個月消耗量，建議補貨"
+            });
+          }
+
           summaryRows.push({
             "藥品代碼": d.code,
             "藥品名稱": d.name,
@@ -3585,7 +3822,15 @@
               return `[#${i + 1} ${ev.floor}] 數量:${qDisp} / 效期:${ev.rawExpiry} (盤點日:${ev.batchDate})`;
             }).join("； "),
             "近效期(120天內)與屆效前30天耗用評估": nearSummaryStr,
-            "各批最後盤點日期彙整": dateSum.displayStr
+            "各批最後盤點日期彙整": dateSum.displayStr,
+            "理論基準日": theoInfo ? theoInfo.baseDate : "",
+            "理論基準量": theoInfo ? formatNumSmart(theoInfo.baseTotal) : "",
+            "理論剩餘量": theoInfo ? formatNumSmart(theoInfo.theoRemaining, 2) : "",
+            "實盤與理論差異": theoInfo ? formatNumSmart(theoInfo.diff, 2) : "",
+            "差異警示(>25%且>1單位)": theoInfo ? (theoInfo.isAlert ? (theoInfo.diff > 0 ? "🟠高於理論(可能進貨/多算)" : "🟠低於理論(可能漏盤/多耗)") : "否") : "",
+            "安全線(2個月消耗量)": lowInfo ? formatNumSmart(lowInfo.threshold) : "",
+            "可供應月數": lowInfo ? formatNumSmart(lowInfo.monthsSupply, 2) : "",
+            "低庫存警示": lowInfo ? (lowInfo.isLow ? (lowInfo.onlyOpened ? "🔴低庫存(僅剩已開封品)" : "🔴低庫存") : "否") : ""
           });
 
           (rec.history || []).forEach(h => {
@@ -3619,7 +3864,15 @@
             "開瓶/文字批次紀錄": "",
             "各樓層數量、效期與各批最後盤點日明細": "尚未盤點",
             "近效期(120天內)與屆效前30天耗用評估": "",
-            "各批最後盤點日期彙整": ""
+            "各批最後盤點日期彙整": "",
+            "理論基準日": "",
+            "理論基準量": "",
+            "理論剩餘量": "",
+            "實盤與理論差異": "",
+            "差異警示(>25%且>1單位)": "",
+            "安全線(2個月消耗量)": "",
+            "可供應月數": "",
+            "低庫存警示": ""
           });
         }
       });
@@ -3629,12 +3882,13 @@
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), "2_單品總量彙總表");
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(historyRows.length ? historyRows : [{ "說明": "尚無歷次修改紀錄" }]), "3_歷次複盤修改紀錄");
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(nearExpiryRows.length ? nearExpiryRows : [{ "說明": `以基準日 ${refDate} 評估，目前無 120 天內近效期品項` }]), "4_近效期與耗用預警專表");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lowStockRows.length ? lowStockRows : [{ "說明": `以基準日 ${refDate} 評估，目前無實盤低於 2 個月消耗量品項` }]), "5_低庫存採購預警表");
 
       const fileName = `白耳鼻喉科_藥品盤點報表_${refDate}.xlsx`;
       XLSX.writeFile(wb, fileName);
 
-      if (nearExpiryRows.length > 0) {
-        showToast(`⚠️ 已匯出報表！注意：共有 ${nearExpiryRows.length} 批近效期品項已列於預警專表`);
+      if (nearExpiryRows.length > 0 || lowStockRows.length > 0) {
+        showToast(`⚠️ 已匯出報表！近效期 ${nearExpiryRows.length} 批、低庫存 ${lowStockRows.length} 品項已列於預警專表`);
       } else {
         showToast(`📥 已匯出 Excel：${fileName}`);
       }
@@ -3707,6 +3961,7 @@
           }
           saveState();
           renderGlobalNearExpiryBanner();
+      renderGlobalLowStockBanner();
           renderGlobalStaleBannerAndBadge();
           renderQuickDrugPills();
           selectDrugById(currentSelectedId, true);
@@ -3737,7 +3992,7 @@
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.json_to_sheet(rows);
       XLSX.utils.book_append_sheet(wb, ws, "工作表1");
-      XLSX.writeFile(wb, "白耳鼻喉科藥品基本檔_v5.4.xlsx");
+      XLSX.writeFile(wb, "白耳鼻喉科藥品基本檔_v5.5.xlsx");
       showToast("📄 已匯出 141 筆 4 欄位藥品基本檔！");
     }
 
@@ -3749,6 +4004,7 @@
       }
       saveState();
       renderGlobalNearExpiryBanner();
+      renderGlobalLowStockBanner();
       renderGlobalStaleBannerAndBadge();
       renderQuickDrugPills();
       selectDrugById(currentSelectedId, true);
@@ -3796,6 +4052,7 @@
       staleDrafts = {};
       saveState();
       renderGlobalNearExpiryBanner();
+      renderGlobalLowStockBanner();
       renderGlobalStaleBannerAndBadge();
       selectDrugById(currentSelectedId, true);
       renderStaleBatchesList();
