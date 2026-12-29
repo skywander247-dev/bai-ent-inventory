@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="白耳盤點系統" />
-  <title>白耳鼻喉科｜行動藥品盤點系統 v5.5.1</title>
+  <title>白耳鼻喉科｜行動藥品盤點系統 v5.5.2</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -45,7 +45,7 @@
         <div class="flex items-center gap-1.5 min-w-0">
           <span class="bg-emerald-500 text-slate-950 font-black px-1.5 py-0.5 rounded text-[11px] tracking-wider shrink-0">ENT</span>
           <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">白耳鼻喉科｜藥品盤點</h1>
-          <span class="bg-amber-400 text-slate-950 font-mono text-[11px] font-black px-1.5 py-0.5 rounded shadow shrink-0">v5.5.1</span>
+          <span class="bg-amber-400 text-slate-950 font-mono text-[11px] font-black px-1.5 py-0.5 rounded shadow shrink-0">v5.5.2</span>
         </div>
         <div class="flex items-center gap-1 shrink-0">
           <button type="button" onclick="forceHardReload()" class="bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-[11px] font-bold px-2 py-1.5 rounded-lg flex items-center gap-1 shadow transition">
@@ -133,7 +133,7 @@
         <div id="voiceStatusBar" class="mt-2 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs flex items-center justify-between gap-2 transition-all">
           <div class="flex items-center gap-1.5">
             <span id="voiceStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block shrink-0"></span>
-            <span id="voiceStatusText" class="font-bold text-slate-600 leading-snug">[v5.5.1 語音待命] 可點「🎤 開始語音搜藥」，或點數量/效期格內的「🎤」念單一數字！</span>
+            <span id="voiceStatusText" class="font-bold text-slate-600 leading-snug">[v5.5.2 語音待命] 可點「🎤 開始語音搜藥」，或點數量/效期格內的「🎤」念單一數字！</span>
           </div>
         </div>
 
@@ -145,7 +145,7 @@
         </div>
       </div>
 
-      <div id="activeDrugCardContainer"></div>
+      <div id="activeDrugCardContainer" class="scroll-mt-24"></div>
     </section>
 
     <!-- 分頁 2：7天前待盤紀錄清單 -->
@@ -253,7 +253,7 @@
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
         <h2 class="text-base font-bold text-slate-800">📊 匯出盤點 Excel 報表 (.xlsx)</h2>
         <p class="text-xs text-slate-600 mt-1 leading-relaxed">
-          包含 5 個工作表：<strong>1_效期批號明細表</strong>、<strong>2_單品總量彙總表</strong>（含跨日理論剩餘量、差異、安全線與可供應月數）、<strong>3_歷次複盤修改紀錄</strong>、<strong>4_近效期與耗用預警專表</strong>，以及 <strong>5_低庫存採購預警表</strong>（實盤低於 2 個月消耗量）。
+          包含 5 個工作表：<strong>1_效期批號明細表</strong>、<strong>2_單品總量彙總表</strong>（含各樓層明細、近效期評估、跨日理論剩餘量、差異、安全線與可供應月數）、<strong>3_歷次複盤修改紀錄</strong>、<strong>4_近效期與耗用預警專表</strong>（含 30 天耗用完整試算欄位），以及 <strong>5_低庫存採購預警表</strong>（實盤低於 2 個月消耗量）。
         </p>
         <button type="button" onclick="exportToExcel()" class="mt-3 w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow flex items-center justify-center gap-2 text-sm transition">
           <span>📥 立即下載 Excel 盤點報表 (.xlsx)</span>
@@ -563,7 +563,7 @@
       return `${cutoff.getUTCFullYear()}-${String(cutoff.getUTCMonth() + 1).padStart(2, "0")}-${String(cutoff.getUTCDate()).padStart(2, "0")}`;
     }
 
-    // 同樓層排在一起，但同樓層內維持穩定順序（依原建檔序 / _uid，不因存檔或切樓層洗牌）
+    // 同樓層排在一起，同樓層內維持穩定順序（依原建檔序，不因存檔或切樓層洗牌）
     function sortBatchesGroupedByFloor(list, primaryFloor = appState.defaultFloor) {
       const pFloor = primaryFloor === "3樓" ? "3樓" : "1樓";
       return (list || []).map((item, idx) => ({ item, idx }))
@@ -631,6 +631,22 @@
         ? `${latestDate} (含 ${uniqueDates.join("、")})`
         : latestDate;
       return { latestDate, uniqueDates, displayStr };
+    }
+
+    // 從頂部預警清單點擊藥品時，自動收合預警橫幅並捲動至盤點卡
+    function jumpToDrugFromBanner(id, bannerType) {
+      if (bannerType === "near") {
+        isGlobalAlertExpanded = false;
+        renderGlobalNearExpiryBanner();
+      } else if (bannerType === "low") {
+        isGlobalLowStockExpanded = false;
+        renderGlobalLowStockBanner();
+      }
+      selectDrugById(id, true);
+      requestAnimationFrame(() => {
+        const cardEl = document.getElementById("activeDrugCardContainer");
+        if (cardEl) cardEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
     }
 
     // =========================================================================
@@ -906,7 +922,7 @@
         }).join("");
 
         return `
-          <div onclick="selectDrugById('${escapeQuotes(d.id)}', true)" class="bg-white border border-rose-300 hover:border-rose-500 rounded-xl p-2.5 cursor-pointer shadow-sm transition">
+          <div onclick="jumpToDrugFromBanner('${escapeQuotes(d.id)}', 'near')" class="bg-white border border-rose-300 hover:border-rose-500 rounded-xl p-2.5 cursor-pointer shadow-sm transition">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-1.5">
                 <span class="bg-slate-900 text-amber-300 font-mono font-black text-xs px-2 py-0.5 rounded">${escapeHtml(d.code)}</span>
@@ -1158,6 +1174,7 @@
       return { totalNumeric, floor1Numeric, floor3Numeric, textNotes };
     }
 
+    // 低庫存：僅針對實盤數字總量 < 2 × 月消耗量，不做理論預估低庫存
     function evaluateLowStock(drug, batches) {
       const monthlyUsage = parseMonthlyUsageVal(drug?.monthlyUsage);
       if (monthlyUsage === null || monthlyUsage <= 0) return null;
@@ -1177,14 +1194,22 @@
       };
     }
 
+    // 跨日理論剩餘量核對：
+    // 1. 優先讀取 history 中最後一筆 date < workingDate（同日取 savedAt / 陣列最新）
+    // 2. 若無符合 history，但既有已存批次皆 < workingDate，則以既有批次為基準回退
+    // 3. 誤差率分母採 Math.max(theoRemaining, 1)，對低剩餘量更靈敏；門檻為 |diff| > 1 且誤差率 > 25%
     function getTheoryCheck(drug, rec, liveBatches) {
       const monthlyUsage = parseMonthlyUsageVal(drug?.monthlyUsage);
       if (monthlyUsage === null || monthlyUsage <= 0) return null;
+
       const historyList = (rec && Array.isArray(rec.history)) ? rec.history : [];
+      let baseDate = "";
+      let baseBatches = null;
       let baseEntry = null;
       let baseIdx = -1;
+
       historyList.forEach((h, idx) => {
-        if (h && typeof h.date === "string" && h.date < appState.workingDate && Array.isArray(h.batches)) {
+        if (h && typeof h.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(h.date) && h.date < appState.workingDate && Array.isArray(h.batches)) {
           if (!baseEntry) {
             baseEntry = h;
             baseIdx = idx;
@@ -1203,20 +1228,43 @@
           }
         }
       });
-      if (!baseEntry) return null;
-      const baseTotal = calculateBatchStats(baseEntry.batches).totalNumeric;
-      const daysElapsed = getDaysSinceDate(baseEntry.date, appState.workingDate);
+
+      if (baseEntry) {
+        baseDate = baseEntry.date;
+        baseBatches = baseEntry.batches;
+      } else if (rec && Array.isArray(rec.batches) && rec.batches.length > 0) {
+        const batchDates = rec.batches
+          .map(b => String(b.lastUpdatedDate || rec.lastUpdatedDate || "").trim())
+          .filter(dt => /^\d{4}-\d{2}-\d{2}$/.test(dt));
+        if (batchDates.length === rec.batches.length && batchDates.every(dt => dt < appState.workingDate)) {
+          const sortedDates = [...batchDates].sort();
+          baseDate = sortedDates[sortedDates.length - 1];
+          baseBatches = rec.batches;
+        }
+      }
+
+      if (!baseDate || !Array.isArray(baseBatches)) return null;
+
+      const hasMixedBaseDates = baseBatches.some(b => {
+        const bd = String(b.lastUpdatedDate || baseDate).trim();
+        return /^\d{4}-\d{2}-\d{2}$/.test(bd) && bd < baseDate;
+      });
+
+      const baseTotal = calculateBatchStats(baseBatches).totalNumeric;
+      const daysElapsed = getDaysSinceDate(baseDate, appState.workingDate);
       if (daysElapsed === null || daysElapsed <= 0) return null;
+
       const dailyRate = monthlyUsage / 30;
       const expectedUsed = dailyRate * daysElapsed;
       const theoRemaining = Math.max(0, baseTotal - expectedUsed);
       const liveTotal = calculateBatchStats(liveBatches || []).totalNumeric;
       const diff = liveTotal - theoRemaining;
-      const denom = Math.max(theoRemaining, baseTotal);
-      const diffRatio = denom > 0 ? Math.abs(diff) / denom : 0;
+      const denom = Math.max(theoRemaining, 1);
+      const diffRatio = Math.abs(diff) / denom;
       const isAlert = Math.abs(diff) > 1 && diffRatio > 0.25;
+
       return {
-        baseDate: baseEntry.date,
+        baseDate,
         baseTotal,
         daysElapsed,
         monthlyUsage,
@@ -1225,7 +1273,8 @@
         liveTotal,
         diff,
         diffRatio,
-        isAlert
+        isAlert,
+        hasMixedBaseDates
       };
     }
 
@@ -1258,7 +1307,7 @@
         const d = item.drug, low = item.low;
         const unitLabel = d.unit ? ` ${escapeHtml(d.unit)}` : "";
         return `
-          <div onclick="selectDrugById('${escapeQuotes(d.id)}', true)" class="bg-white border border-red-300 hover:border-red-500 rounded-xl p-2.5 cursor-pointer shadow-sm transition">
+          <div onclick="jumpToDrugFromBanner('${escapeQuotes(d.id)}', 'low')" class="bg-white border border-red-300 hover:border-red-500 rounded-xl p-2.5 cursor-pointer shadow-sm transition">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="bg-slate-900 text-amber-300 font-mono font-black text-xs px-2 py-0.5 rounded">${escapeHtml(d.code)}</span>
@@ -1320,6 +1369,7 @@
       const theo = getTheoryCheck(drug, rec, liveBatches);
       if (theo) {
         const diffDisp = `${theo.diff > 0 ? "+" : ""}${formatNumSmart(theo.diff, 2)}`;
+        const mixedNote = theo.hasMixedBaseDates ? "（基準含更早批號，供參考）" : "";
         if (theo.isAlert) {
           const hint = theo.diff > 0
             ? "實盤高於理論值，可能已進貨或多算，請核對"
@@ -1330,16 +1380,21 @@
               <div class="mt-0.5 text-[11px] font-bold text-amber-900">
                 基準 ${escapeHtml(theo.baseDate)}：${formatNumSmart(theo.baseTotal)}${unitLabel}
                 ｜經過 ${theo.daysElapsed} 天｜理論剩餘 ${formatNumSmart(theo.theoRemaining, 2)}${unitLabel}
-                ｜實盤 ${formatNumSmart(theo.liveTotal)}${unitLabel}｜差異 ${diffDisp}${unitLabel}（${formatNumSmart(theo.diffRatio * 100, 1)}%）
+                ｜實盤 ${formatNumSmart(theo.liveTotal)}${unitLabel}｜差異 ${diffDisp}${unitLabel}（相對理論剩餘 ${formatNumSmart(theo.diffRatio * 100, 1)}%）${mixedNote}
               </div>
               <div class="mt-0.5 text-[11px] font-black text-amber-950">${hint}（僅提示，不阻擋存檔）</div>
             </div>`;
         } else {
           html += `
             <div class="mb-2.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
-              <span class="text-[11px] font-bold text-slate-600">🧮 理論核對：基準 ${escapeHtml(theo.baseDate)} ${formatNumSmart(theo.baseTotal)}${unitLabel}｜經過 ${theo.daysElapsed} 天｜理論剩餘 ${formatNumSmart(theo.theoRemaining, 2)}${unitLabel}｜實盤 ${formatNumSmart(theo.liveTotal)}${unitLabel}｜差異 ${diffDisp}${unitLabel}</span>
+              <span class="text-[11px] font-bold text-slate-600">🧮 理論核對：基準 ${escapeHtml(theo.baseDate)} ${formatNumSmart(theo.baseTotal)}${unitLabel}｜經過 ${theo.daysElapsed} 天｜理論剩餘 ${formatNumSmart(theo.theoRemaining, 2)}${unitLabel}｜實盤 ${formatNumSmart(theo.liveTotal)}${unitLabel}｜差異 ${diffDisp}${unitLabel}${mixedNote}</span>
             </div>`;
         }
+      } else if (rec && Array.isArray(rec.batches) && rec.batches.length > 0 && parseMonthlyUsageVal(drug.monthlyUsage) > 0) {
+        html += `
+          <div class="mb-2.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+            <span class="text-[11px] font-bold text-slate-500">🧮 理論核對：尚無跨日盤點基準（下次跨日盤點後自動推算）</span>
+          </div>`;
       }
       return html;
     }
@@ -1469,23 +1524,35 @@
     }
 
     function syncStaleVoiceStatusBar(state, message) {
+      const bar = document.getElementById("staleVoiceStatusBar");
       const dot = document.getElementById("staleVoiceDot");
       const text = document.getElementById("staleVoiceText");
       const stopBtn = document.getElementById("staleStopVoiceBtn");
-      if (!dot || !text || !stopBtn) return;
-      if (state === "LISTENING" || state === "STARTING") {
+      if (!bar || !dot || !text || !stopBtn) return;
+
+      if (state === "STARTING") {
+        bar.className = "mb-2.5 px-2.5 py-1.5 rounded-xl border-2 border-amber-400 bg-amber-50 text-xs flex items-center justify-between gap-2";
+        dot.className = "w-2.5 h-2.5 rounded-full bg-amber-500 inline-block shrink-0 animate-ping";
+        text.className = "font-black text-amber-900 truncate";
+        text.textContent = message;
+        stopBtn.disabled = false;
+        stopBtn.className = "px-2 py-0.5 rounded bg-rose-600 text-white text-[11px] font-black shrink-0";
+      } else if (state === "LISTENING") {
+        bar.className = "mb-2.5 px-2.5 py-1.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-xs flex items-center justify-between gap-2";
         dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block shrink-0 animate-pulse";
         text.className = "font-black text-emerald-900 truncate";
         text.textContent = message;
         stopBtn.disabled = false;
         stopBtn.className = "px-2 py-0.5 rounded bg-rose-600 text-white text-[11px] font-black shrink-0";
       } else if (state === "DONE") {
+        bar.className = "mb-2.5 px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 text-xs flex items-center justify-between gap-2";
         dot.className = "w-2.5 h-2.5 rounded-full bg-indigo-600 inline-block shrink-0";
         text.className = "font-bold text-indigo-900 truncate";
         text.textContent = message;
         stopBtn.disabled = true;
         stopBtn.className = "px-2 py-0.5 rounded bg-slate-200 text-slate-400 text-[11px] font-black shrink-0";
       } else {
+        bar.className = "mb-2.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs flex items-center justify-between gap-2";
         dot.className = "w-2.5 h-2.5 rounded-full bg-slate-400 inline-block shrink-0";
         text.className = "font-bold text-slate-600 truncate";
         text.textContent = message;
@@ -1537,7 +1604,7 @@
         statusBar.className = "mt-2 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs flex items-center justify-between gap-2";
         statusDot.className = "w-2.5 h-2.5 rounded-full bg-slate-400 inline-block shrink-0";
         statusText.className = "font-bold text-slate-600 leading-snug";
-        statusText.textContent = message || "[v5.5.1 語音待命] 可點「🎤 開始語音搜藥」，或點數量/效期格內的「🎤」念單一數字！";
+        statusText.textContent = message || "[v5.5.2 語音待命] 可點「🎤 開始語音搜藥」，或點數量/效期格內的「🎤」念單一數字！";
       }
       syncStaleVoiceStatusBar(state, message || "語音待命：點批次內 🎤 念單一數字");
       refreshFieldMicButtonsUI();
@@ -1719,7 +1786,6 @@
     }
 
     function toggleStaleFieldVoice(mode, drugId, uid) {
-      const key = `${drugId}::${uid}`;
       if (isListeningWindowOpen && voiceTarget.mode === mode && voiceTarget.drugId === drugId && voiceTarget.uid === uid) {
         stopVoiceRecognition();
         return;
@@ -2160,13 +2226,31 @@
           const qtyColor = pe.isOverdue7 ? "text-red-600 bg-yellow-200 px-1 rounded" : "text-rose-700";
           const isCountedToday = pe.batchDate === appState.workingDate;
           const dateBadgeStyle = isCountedToday ? "bg-emerald-100 text-emerald-900 border border-emerald-300" : pe.isOverdue7 ? "bg-red-100 text-red-700 border border-red-400" : "bg-amber-200/80 text-amber-950 border border-amber-400";
-          return `<span class="inline-flex flex-wrap items-center gap-1 ${alertBorder} px-2 py-1 rounded-lg text-xs font-bold text-slate-800"><span class="text-[10px] font-black text-slate-500">#${bIdx + 1}</span><span class="px-1.5 py-0.2 rounded text-[11px] font-black ${flColor}">${escapeHtml(pe.floor)}</span><span>數量: <strong class="${qtyColor}">${qtyDisp}</strong></span><span class="text-slate-300">|</span><span>效期: <strong class="font-mono text-indigo-700">${escapeHtml(pe.rawExpiry)}</strong></span><span class="px-1.5 py-0.2 rounded text-[10px] font-black ${dateBadgeStyle}">${pe.isOverdue7 ? '⏳' : '📅'} ${escapeHtml(pe.batchDate || '未記錄')}${isCountedToday ? ' ✓' : (pe.isOverdue7 ? ` (逾${pe.daysSinceCounted}天)` : '')}</span></span>`;
+
+          let expWarnTag = "";
+          if (pe.isExpired) {
+            expWarnTag = `<span class="bg-rose-600 text-white px-1 py-0.2 rounded text-[10px] font-black">🚨過期${Math.abs(pe.daysToExpiry)}天</span>`;
+          } else if (pe.isNearExpiry) {
+            if (pe.isTextQtyOnlyReminder) {
+              expWarnTag = `<span class="bg-amber-500 text-slate-950 px-1.5 py-0.2 rounded text-[10px] font-black">⚠️近效期(剩${pe.daysToExpiry}天)</span>`;
+            } else {
+              const finishIcon = pe.canFinish30DaysBefore === true ? "｜✅可耗完" : (pe.canFinish30DaysBefore === false ? "｜❌屆效前30天用不完" : "");
+              expWarnTag = `<span class="bg-rose-600 text-white px-1.5 py-0.2 rounded text-[10px] font-black">⚠️近效期(剩${pe.daysToExpiry}天${finishIcon})</span>`;
+            }
+          }
+
+          return `<span class="inline-flex flex-wrap items-center gap-1 ${alertBorder} px-2 py-1 rounded-lg text-xs font-bold text-slate-800"><span class="text-[10px] font-black text-slate-500">#${bIdx + 1}</span><span class="px-1.5 py-0.2 rounded text-[11px] font-black ${flColor}">${escapeHtml(pe.floor)}</span><span>數量: <strong class="${qtyColor}">${qtyDisp}</strong></span><span class="text-slate-300">|</span><span>效期: <strong class="font-mono text-indigo-700">${escapeHtml(pe.rawExpiry)}</strong></span><span class="px-1.5 py-0.2 rounded text-[10px] font-black ${dateBadgeStyle}">${pe.isOverdue7 ? '⏳' : '📅'} ${escapeHtml(pe.batchDate || '未記錄')}${isCountedToday ? ' ✓' : (pe.isOverdue7 ? ` (逾${pe.daysSinceCounted}天)` : '')}</span>${expWarnTag}</span>`;
         }).join("");
 
         previousReviewBanner = `
           <div class="mb-2.5 rounded-xl border-2 ${hasAnyOldBatch ? 'bg-amber-50 border-amber-400' : 'bg-emerald-50 border-emerald-300'} p-2.5">
             <div class="flex flex-wrap items-center justify-between gap-1">
-              <div class="text-xs font-black ${hasAnyOldBatch ? 'text-amber-900' : 'text-emerald-900'} flex items-center gap-1"><span>📌 已存各批盤點紀錄（依樓層分組）</span></div>
+              <div class="text-xs font-black ${hasAnyOldBatch ? 'text-amber-900' : 'text-emerald-900'} flex flex-wrap items-center gap-1">
+                <span>📌 已存各批盤點紀錄（依樓層分組）</span>
+                ${hasAnyOldBatch
+                  ? `<span class="bg-amber-300 text-amber-950 px-1.5 py-0.5 rounded text-[10px]">跨日複盤 (${escapeHtml(appState.workingDate)})</span>`
+                  : `<span class="bg-emerald-200 text-emerald-900 px-1.5 py-0.5 rounded text-[10px]">全數批次今日已盤 ✓</span>`}
+              </div>
               <div class="text-xs font-bold text-slate-700">已存總量：<span class="font-black text-sm text-slate-900">${prevStats.totalNumeric}${unitWithSpace}</span> <span class="text-[11px] text-slate-500">（1樓:${prevStats.floor1Numeric}/3樓:${prevStats.floor3Numeric}）</span></div>
             </div>
             <div class="mt-1.5 flex flex-col gap-1.5">${batchSummaryBadges}</div>
@@ -2345,12 +2429,23 @@
       const expHintEl = document.getElementById(`expHint-${index}`);
       if (expHintEl && ev) {
         if (ev.expInfo) {
-          if (ev.isExpired) { expHintEl.className = "mt-1 text-[10px] leading-tight text-rose-700 font-black text-center"; expHintEl.textContent = `🚨 已過期 (${ev.expiryDateStr})`; }
-          else if (ev.isNearExpiry) { expHintEl.className = "mt-1 text-[10px] leading-tight text-rose-600 font-black text-center"; expHintEl.textContent = `⚠️ 近效期！剩 ${ev.daysToExpiry} 天 (${ev.expiryDateStr})`; }
-          else { expHintEl.className = "mt-1 text-[10px] leading-tight text-emerald-700 font-bold text-center"; expHintEl.textContent = `末效日 ${ev.expiryDateStr} (剩 ${ev.daysToExpiry} 天)`; }
+          if (ev.isExpired) {
+            expHintEl.className = "mt-1 text-[10px] leading-tight text-rose-700 font-black text-center";
+            expHintEl.textContent = `🚨 已過期 (${ev.expiryDateStr})`;
+            if (expInputEl) expInputEl.className = "w-full pl-2.5 pr-10 py-2 bg-rose-50/40 border-2 border-rose-500 text-rose-900 focus:border-indigo-600 rounded-xl text-base font-mono font-black tracking-wider text-center";
+          } else if (ev.isNearExpiry) {
+            expHintEl.className = "mt-1 text-[10px] leading-tight text-rose-600 font-black text-center";
+            expHintEl.textContent = `⚠️ 近效期！剩 ${ev.daysToExpiry} 天 (${ev.expiryDateStr})`;
+            if (expInputEl) expInputEl.className = "w-full pl-2.5 pr-10 py-2 bg-rose-50/40 border-2 border-rose-500 text-rose-900 focus:border-indigo-600 rounded-xl text-base font-mono font-black tracking-wider text-center";
+          } else {
+            expHintEl.className = "mt-1 text-[10px] leading-tight text-emerald-700 font-bold text-center";
+            expHintEl.textContent = `末效日 ${ev.expiryDateStr} (剩 ${ev.daysToExpiry} 天)`;
+            if (expInputEl) expInputEl.className = "w-full pl-2.5 pr-10 py-2 bg-white border-2 border-slate-300 text-indigo-900 focus:border-indigo-600 rounded-xl text-base font-mono font-black tracking-wider text-center";
+          }
         } else {
           expHintEl.className = "mt-1 text-[10px] leading-tight text-slate-400 text-center";
           expHintEl.textContent = "點🎤念4碼(如:二八零四)";
+          if (expInputEl) expInputEl.className = "w-full pl-2.5 pr-10 py-2 bg-white border-2 border-slate-300 text-indigo-900 focus:border-indigo-600 rounded-xl text-base font-mono font-black tracking-wider text-center";
         }
       }
       refreshLiveTotalsBanner();
@@ -2569,7 +2664,7 @@
                     <span class="text-[10px] font-mono text-slate-400">YYMM</span>
                   </div>
                   <div class="relative flex items-center">
-                    <input type="text" inputmode="numeric" maxlength="4" id="staleExpInput-${uid}" value="${escapeHtml(draft.expiry)}" oninput="onStaleExpiryInput('${escapeQuotes(d.id)}', '${uid}', this.value)" placeholder="如 2710" class="w-full pl-2.5 pr-10 py-2 bg-white border-2 ${isNear ? 'border-rose-500 text-rose-900' : 'border-slate-300 text-indigo-900'} focus:border-indigo-600 rounded-xl text-base font-mono font-black tracking-wider text-center" />
+                    <input type="text" inputmode="numeric" maxlength="4" id="staleExpInput-${uid}" value="${escapeHtml(draft.expiry)}" oninput="onStaleExpiryInput('${escapeQuotes(d.id)}', '${uid}', this.value)" placeholder="如 2710" class="w-full pl-2.5 pr-10 py-2 bg-white border-2 ${isNear ? 'border-rose-500 text-rose-900 bg-rose-50/40' : 'border-slate-300 text-indigo-900'} focus:border-indigo-600 rounded-xl text-base font-mono font-black tracking-wider text-center" />
                     <button type="button" data-stale-mic-btn="1" data-stale-mode="STALE_EXPIRY" data-stale-key="${escapeHtml(key)}" onclick="toggleStaleFieldVoice('STALE_EXPIRY', '${escapeQuotes(d.id)}', '${uid}')" class="absolute right-1 w-8 h-8 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-900 border border-indigo-300 text-xs font-black flex items-center justify-center transition">🎤</button>
                   </div>
                   ${expHint}
@@ -2634,9 +2729,11 @@
           const daysToExp = Math.round((expInfo.utcMs - parseDateStrToUtcMs(appState.workingDate)) / 86400000);
           hintEl.className = "mt-1 text-[10px] text-center " + (daysToExp < 0 ? "text-rose-700 font-black" : daysToExp <= 120 ? "text-rose-600 font-black" : "text-emerald-700 font-bold");
           hintEl.textContent = daysToExp < 0 ? `🚨 已過期 (${expInfo.dateStr})` : daysToExp <= 120 ? `⚠️ 近效期 剩${daysToExp}天 (${expInfo.dateStr})` : `末效日 ${expInfo.dateStr}`;
+          if (el) el.className = `w-full pl-2.5 pr-10 py-2 bg-white border-2 ${daysToExp <= 120 ? 'border-rose-500 text-rose-900 bg-rose-50/40' : 'border-slate-300 text-indigo-900'} focus:border-indigo-600 rounded-xl text-base font-mono font-black tracking-wider text-center`;
         } else {
           hintEl.className = "mt-1 text-[10px] text-slate-400 text-center";
           hintEl.textContent = "4碼 YYMM";
+          if (el) el.className = "w-full pl-2.5 pr-10 py-2 bg-white border-2 border-slate-300 text-indigo-900 focus:border-indigo-600 rounded-xl text-base font-mono font-black tracking-wider text-center";
         }
       }
     }
@@ -2775,8 +2872,15 @@
         const batchesBadges = hasRec ? evals.map((ev, bIdx) => {
           const flBadge = ev.floor === "3樓" ? "bg-sky-100 text-sky-800 border-sky-300" : "bg-emerald-100 text-emerald-800 border-emerald-300";
           const boxBorder = ev.isAlert ? "border-rose-400 bg-rose-50" : ev.isOverdue7 ? "border-amber-500 bg-yellow-100" : "border-slate-200 bg-slate-50";
-          return `<span class="inline-flex flex-wrap items-center gap-1 text-xs border ${boxBorder} px-2 py-0.5 rounded-lg"><span class="text-[10px] font-black text-slate-400">#${bIdx + 1}</span><span class="px-1.5 py-0.2 rounded border text-[10px] font-black ${flBadge}">${escapeHtml(ev.floor)}</span><span>數量: <strong class="${ev.isOverdue7 ? 'text-red-600 bg-yellow-200 px-1 rounded' : 'text-slate-900'}">${ev.isNum ? `${escapeHtml(ev.rawQty)}${unitLabel}` : escapeHtml(ev.rawQty)}</strong></span><span class="text-slate-300">|</span><span>效期: <strong class="font-mono text-indigo-700">${escapeHtml(ev.rawExpiry)}</strong></span><span class="text-[10px] font-bold ${ev.isOverdue7 ? 'text-red-700' : 'text-slate-600'}">${ev.isOverdue7 ? '⏳' : '📅'}${escapeHtml(ev.batchDate)}</span></span>`;
+          const alertPill = ev.isExpired
+            ? `<span class="bg-rose-600 text-white px-1 py-0.2 rounded text-[10px] font-black">🚨過期</span>`
+            : (ev.isNearExpiry ? `<span class="bg-amber-400 text-slate-950 px-1 py-0.2 rounded text-[10px] font-black">⚠️剩${ev.daysToExpiry}天</span>` : "");
+          return `<span class="inline-flex flex-wrap items-center gap-1 text-xs border ${boxBorder} px-2 py-0.5 rounded-lg"><span class="text-[10px] font-black text-slate-400">#${bIdx + 1}</span><span class="px-1.5 py-0.2 rounded border text-[10px] font-black ${flBadge}">${escapeHtml(ev.floor)}</span><span>數量: <strong class="${ev.isOverdue7 ? 'text-red-600 bg-yellow-200 px-1 rounded' : 'text-slate-900'}">${ev.isNum ? `${escapeHtml(ev.rawQty)}${unitLabel}` : escapeHtml(ev.rawQty)}</strong></span><span class="text-slate-300">|</span><span>效期: <strong class="font-mono text-indigo-700">${escapeHtml(ev.rawExpiry)}</strong></span><span class="text-[10px] font-bold ${ev.isOverdue7 ? 'text-red-700' : 'text-slate-600'}">${ev.isOverdue7 ? '⏳' : '📅'}${escapeHtml(ev.batchDate)}</span>${alertPill}</span>`;
         }).join("") : `<span class="text-xs text-slate-400">尚未建立盤點紀錄</span>`;
+
+        const riskySummaryHtml = hasNear
+          ? `<div class="mt-1.5 pt-1.5 border-t border-rose-200 space-y-1 text-[11px]">${evals.filter(e => e.isAlert).map(e => `<div>• 效期 ${escapeHtml(e.rawExpiry)} (${e.expiryDateStr})：${e.depletionBadgeHtml}</div>`).join("")}</div>`
+          : "";
 
         return `
           <div onclick="jumpToDrugFromList('${escapeQuotes(d.id)}')" class="p-3 rounded-xl border ${hasNear ? 'border-2 border-rose-400 bg-rose-50/20' : (hasStale ? 'border-2 border-amber-400 bg-amber-50/20' : (hasRec ? 'border-emerald-200 bg-white' : 'border-slate-200 bg-slate-50/60'))} hover:border-emerald-500 cursor-pointer transition shadow-sm">
@@ -2791,6 +2895,7 @@
               <div class="text-right shrink-0">${hasRec ? `<span class="text-xs font-black text-emerald-700">總量：${stats.totalNumeric}${unitLabel}</span><span class="block text-[10px] text-slate-500">1樓:${stats.floor1Numeric} / 3樓:${stats.floor3Numeric}</span>` : `<span class="text-xs font-bold text-slate-400">未盤點</span>`}</div>
             </div>
             <div class="mt-2 flex flex-wrap gap-1.5">${batchesBadges}</div>
+            ${riskySummaryHtml}
           </div>`;
       }).join("");
     }
@@ -2828,12 +2933,31 @@
             });
             if (ev.isAlert) {
               nearExpiryRows.push({
-                "評估基準日": refDate, "藥品代碼": d.code, "藥品名稱": d.name, "批次序號": idx + 1, "存放樓層": ev.floor,
-                "該批數量": ev.rawQty, "盤點的數量計算單位": unitStr, "效期(4碼)": ev.rawExpiry, "該批最後盤點日期": ev.batchDate,
-                "推算末效日": ev.expiryDateStr, "距末效日天數": ev.daysToExpiry, "近效期提醒與屆效前30天耗用結論": ev.depletionTextPlain
+                "評估基準日": refDate,
+                "藥品代碼": d.code,
+                "藥品名稱": d.name,
+                "批次序號": idx + 1,
+                "存放樓層": ev.floor,
+                "該批數量": ev.rawQty,
+                "盤點的數量計算單位": unitStr,
+                "效期(4碼)": ev.rawExpiry,
+                "該批最後盤點日期": ev.batchDate,
+                "推算末效日": ev.expiryDateStr,
+                "距末效日天數": ev.daysToExpiry,
+                "距屆效前30天可用天數": ev.isTextQtyOnlyReminder ? "" : ev.daysUntil30Before,
+                "藥品的月消耗量": ev.isTextQtyOnlyReminder ? "" : usageVal,
+                "屆效前30天最大可消耗量": (!ev.isTextQtyOnlyReminder && ev.usableBefore30Days !== null) ? formatNumSmart(ev.usableBefore30Days) : "",
+                "同效期及更早累計需耗用量": (!ev.isTextQtyOnlyReminder && ev.cumulativeQtyToClear !== null) ? formatNumSmart(ev.cumulativeQtyToClear) : "",
+                "預計耗用完畢所需天數": (!ev.isTextQtyOnlyReminder && ev.daysNeededToClear !== null) ? ev.daysNeededToClear : "",
+                "近效期提醒與屆效前30天耗用結論": ev.depletionTextPlain
               });
             }
           });
+
+          const riskyEvals = evals.filter(e => e.isAlert);
+          const nearSummaryStr = riskyEvals.length > 0
+            ? riskyEvals.map(e => `[效期${e.rawExpiry}/剩${e.daysToExpiry}天] ${e.depletionTextPlain}`).join(" ｜ ")
+            : "無近效期批次";
 
           const theoInfo = getTheoryCheck(d, rec, sortedBatches);
           const lowInfo = evaluateLowStock(d, sortedBatches);
@@ -2852,11 +2976,20 @@
             "藥品代碼": d.code, "藥品名稱": d.name, "盤點的數量計算單位": unitStr, "藥品的月消耗量": usageVal,
             "1樓數字總量": stats.floor1Numeric, "3樓數字總量": stats.floor3Numeric, "單品數字總量(1樓+3樓)": stats.totalNumeric,
             "開瓶/文字批次紀錄": stats.textNotes.join("、") || "無",
+            "各樓層數量、效期與各批最後盤點日明細": evals.map((ev, i) => {
+              const qDisp = ev.isNum ? `${ev.rawQty}${unitStr}` : ev.rawQty;
+              return `[#${i + 1} ${ev.floor}] 數量:${qDisp} / 效期:${ev.rawExpiry} (盤點日:${ev.batchDate})`;
+            }).join("； "),
+            "近效期(120天內)與屆效前30天耗用評估": nearSummaryStr,
             "各批最後盤點日期彙整": dateSum.displayStr,
-            "理論基準日": theoInfo ? theoInfo.baseDate : "", "理論基準量": theoInfo ? formatNumSmart(theoInfo.baseTotal) : "",
-            "理論剩餘量": theoInfo ? formatNumSmart(theoInfo.theoRemaining, 2) : "", "實盤與理論差異": theoInfo ? formatNumSmart(theoInfo.diff, 2) : "",
+            "理論基準日": theoInfo ? theoInfo.baseDate : "",
+            "理論基準量": theoInfo ? formatNumSmart(theoInfo.baseTotal) : "",
+            "理論剩餘量": theoInfo ? formatNumSmart(theoInfo.theoRemaining, 2) : "",
+            "實盤與理論差異": theoInfo ? formatNumSmart(theoInfo.diff, 2) : "",
+            "差異率(相對理論剩餘)": theoInfo ? `${formatNumSmart(theoInfo.diffRatio * 100, 1)}%` : "",
             "差異警示(>25%且>1單位)": theoInfo ? (theoInfo.isAlert ? (theoInfo.diff > 0 ? "🟠高於理論(可能進貨/多算)" : "🟠低於理論(可能漏盤/多耗)") : "否") : "",
-            "安全線(2個月消耗量)": lowInfo ? formatNumSmart(lowInfo.threshold) : "", "可供應月數": lowInfo ? formatNumSmart(lowInfo.monthsSupply, 2) : "",
+            "安全線(2個月消耗量)": lowInfo ? formatNumSmart(lowInfo.threshold) : "",
+            "可供應月數": lowInfo ? formatNumSmart(lowInfo.monthsSupply, 2) : "",
             "低庫存警示": lowInfo ? (lowInfo.isLow ? (lowInfo.onlyOpened ? "🔴低庫存(僅含「開」)" : "🔴低庫存") : "否") : ""
           });
 
@@ -2867,7 +3000,13 @@
             });
           });
         } else {
-          summaryRows.push({ "藥品代碼": d.code, "藥品名稱": d.name, "盤點的數量計算單位": unitStr, "藥品的月消耗量": usageVal, "1樓數字總量": "", "3樓數字總量": "", "單品數字總量(1樓+3樓)": "", "開瓶/文字批次紀錄": "", "各批最後盤點日期彙整": "", "理論基準日": "", "理論基準量": "", "理論剩餘量": "", "實盤與理論差異": "", "差異警示(>25%且>1單位)": "", "安全線(2個月消耗量)": "", "可供應月數": "", "低庫存警示": "" });
+          summaryRows.push({
+            "藥品代碼": d.code, "藥品名稱": d.name, "盤點的數量計算單位": unitStr, "藥品的月消耗量": usageVal,
+            "1樓數字總量": "", "3樓數字總量": "", "單品數字總量(1樓+3樓)": "", "開瓶/文字批次紀錄": "",
+            "各樓層數量、效期與各批最後盤點日明細": "尚未盤點", "近效期(120天內)與屆效前30天耗用評估": "",
+            "各批最後盤點日期彙整": "", "理論基準日": "", "理論基準量": "", "理論剩餘量": "", "實盤與理論差異": "",
+            "差異率(相對理論剩餘)": "", "差異警示(>25%且>1單位)": "", "安全線(2個月消耗量)": "", "可供應月數": "", "低庫存警示": ""
+          });
         }
       });
 
@@ -2941,7 +3080,7 @@
       if (typeof XLSX === "undefined") { alert("Excel 元件載入中，請稍後再試。"); return; }
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appState.drugs.map(d => ({ "藥品代碼": d.code, "藥品名稱": d.name, "盤點的數量計算單位": d.unit || "", "藥品的月消耗量": d.monthlyUsage ?? "" }))), "工作表1");
-      XLSX.writeFile(wb, "白耳鼻喉科藥品基本檔_v5.5.1.xlsx");
+      XLSX.writeFile(wb, "白耳鼻喉科藥品基本檔_v5.5.2.xlsx");
       showToast("📄 已匯出 141 筆 4 欄位藥品基本檔！");
     }
 
