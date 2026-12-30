@@ -6,7 +6,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="白耳盤點系統" />
-  <title>白耳鼻喉科｜行動藥品盤點系統 v5.5.3</title>
+  <title>白耳鼻喉科｜行動藥品盤點系統 v5.5.4</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -45,7 +45,7 @@
         <div class="flex items-center gap-1.5 min-w-0">
           <span class="bg-emerald-500 text-slate-950 font-black px-1.5 py-0.5 rounded text-[11px] tracking-wider shrink-0">ENT</span>
           <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">白耳鼻喉科｜藥品盤點</h1>
-          <span class="bg-amber-400 text-slate-950 font-mono text-[11px] font-black px-1.5 py-0.5 rounded shadow shrink-0">v5.5.3</span>
+          <span class="bg-amber-400 text-slate-950 font-mono text-[11px] font-black px-1.5 py-0.5 rounded shadow shrink-0">v5.5.4</span>
         </div>
         <div class="flex items-center gap-1 shrink-0">
           <button type="button" onclick="forceHardReload()" class="bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-[11px] font-bold px-2 py-1.5 rounded-lg flex items-center gap-1 shadow transition">
@@ -133,7 +133,7 @@
         <div id="voiceStatusBar" class="mt-2 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs flex items-center justify-between gap-2 transition-all">
           <div class="flex items-center gap-1.5">
             <span id="voiceStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block shrink-0"></span>
-            <span id="voiceStatusText" class="font-bold text-slate-600 leading-snug">[v5.5.3 語音待命] 可點「🎤 開始語音搜藥」，或點數量/效期格內的「🎤」念單一數字！</span>
+            <span id="voiceStatusText" class="font-bold text-slate-600 leading-snug">[v5.5.4 語音待命] 可點「🎤 開始語音搜藥」，或點數量/效期格內的「🎤」念單一數字！</span>
           </div>
         </div>
 
@@ -157,7 +157,7 @@
               <span>⏳ 7 天前待盤紀錄清單</span>
             </h2>
             <p id="staleHeaderSubtitle" class="text-[11px] font-bold text-slate-600 mt-0.5 leading-snug">
-              僅呈現距基準日 7 天以前之舊批號（近 7 天內已盤批號自動隱藏），修改儲存即同步回原盤點系統。
+              僅呈現距基準日 7 天以前之啟用中舊批號（近 7 天內已盤與已停用品項自動隱藏），修改儲存即同步回原盤點系統。
             </p>
           </div>
         </div>
@@ -199,7 +199,7 @@
         <div class="flex flex-col gap-2 mb-2.5">
           <div class="flex items-baseline justify-between gap-2">
             <h2 class="text-base font-bold text-slate-800">📋 盤點結果總覽</h2>
-            <span class="text-[11px] text-slate-400">點卡片編輯｜點「停用」移出低庫存</span>
+            <span class="text-[11px] text-slate-400">點卡片編輯｜點「停用」移出低庫存與待盤</span>
           </div>
           <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold overflow-x-auto no-scrollbar whitespace-nowrap">
             <button type="button" onclick="setListFilter('ALL')" id="filterBtn-ALL" class="px-2.5 py-1 rounded-lg bg-white text-slate-800 shadow-sm shrink-0">全部</button>
@@ -578,7 +578,7 @@
         .map(entry => entry.item);
     }
 
-    // v5.5.3：單品「停用／啟用」切換（停用後自動移出低庫存清單，不影響既有盤點與效期監控）
+    // v5.5.4：單品「停用／啟用」切換（停用後自動移出低庫存與 7 天前待盤清單，並同步更新近效期橫幅停用標記）
     function toggleDrugDiscontinued(id, evt) {
       if (evt && typeof evt.stopPropagation === "function") evt.stopPropagation();
       const drug = appState.drugs.find(d => d.id === id);
@@ -586,15 +586,18 @@
       drug.isDiscontinued = !drug.isDiscontinued;
       saveState();
       preserveScroll(() => {
+        renderGlobalNearExpiryBanner();
+        renderGlobalStaleBannerAndBadge();
         renderGlobalLowStockBanner();
         renderQuickDrugPills();
         if (currentSelectedId === id) renderActiveDrugCard(id);
+        renderStaleBatchesList();
         renderOverviewList();
       });
       if (drug.isDiscontinued) {
-        showToast(`⏸️ 已將「${drug.code} ${drug.name}」設為停用（已移出低庫存清單）`);
+        showToast(`⏸️ 已將「${drug.code} ${drug.name}」設為停用（已移出低庫存與 7 天前待盤清單）`);
       } else {
-        showToast(`▶️ 已將「${drug.code} ${drug.name}」恢復啟用（恢復低庫存監控）`);
+        showToast(`▶️ 已將「${drug.code} ${drug.name}」恢復啟用（恢復低庫存與待盤監控）`);
       }
     }
 
@@ -870,6 +873,7 @@
       const staleEntries = [];
 
       appState.drugs.forEach(d => {
+        if (d.isDiscontinued) return;
         const rec = appState.records[d.id];
         if (!rec || !Array.isArray(rec.batches) || rec.batches.length === 0) return;
         rec.batches.forEach((b, origIdx) => {
@@ -987,17 +991,19 @@
         }
       }
 
+      const pausedCount = appState.drugs.filter(d => d.isDiscontinued).length;
+      const pausedHint = pausedCount > 0 ? `（已排除 ${pausedCount} 停用）` : "";
       const banner = document.getElementById("globalStaleBanner");
       if (!banner) return;
       if (count === 0) {
-        banner.innerHTML = `<div class="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[11px] flex items-center justify-between"><span class="font-bold text-slate-600">✅ 目前無 7 天前（${escapeHtml(cutoffStr)} 以前）未更新批號</span></div>`;
+        banner.innerHTML = `<div class="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[11px] flex items-center justify-between"><span class="font-bold text-slate-600">✅ 目前無 7 天前（${escapeHtml(cutoffStr)} 以前）未更新批號${pausedHint}</span></div>`;
         return;
       }
 
       banner.innerHTML = `
         <button type="button" onclick="switchTab('stale')" class="w-full text-left bg-yellow-100 hover:bg-yellow-200 active:bg-yellow-300 border-2 border-amber-500 rounded-xl px-3 py-2 shadow-sm flex items-center justify-between gap-2 transition">
           <div class="min-w-0">
-            <div class="text-xs font-black text-red-700 truncate">⏳ 7天前待盤（${escapeHtml(cutoffStr)} 前）：${uniqueDrugsCount} 品項 / ${count} 批</div>
+            <div class="text-xs font-black text-red-700 truncate">⏳ 7天前待盤（${escapeHtml(cutoffStr)} 前）：${uniqueDrugsCount} 品項 / ${count} 批${pausedHint}</div>
             <div class="text-[11px] font-bold text-amber-950 mt-0.5">1樓：${f1Count} 批｜3樓：${f3Count} 批（點擊檢視並直接更新）</div>
           </div>
           <span class="bg-red-600 text-white text-[11px] font-black px-2.5 py-1 rounded-lg shrink-0 shadow-sm">待盤 ➔</span>
@@ -1371,7 +1377,7 @@
       if (drug.isDiscontinued) {
         html += `
           <div class="mb-2.5 bg-slate-100 border border-slate-300 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
-            <span class="text-[11px] font-bold text-slate-700">⏸️ 此品項已設為「停用狀態」，不列入低庫存採購清單</span>
+            <span class="text-[11px] font-bold text-slate-700">⏸️ 此品項已設為「停用狀態」，不列入低庫存與 7 天前待盤清單</span>
             <button type="button" onclick="toggleDrugDiscontinued('${escapeQuotes(drug.id)}', event)" class="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-black shrink-0">▶️ 恢復啟用</button>
           </div>`;
       } else {
@@ -1635,7 +1641,7 @@
         statusBar.className = "mt-2 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs flex items-center justify-between gap-2";
         statusDot.className = "w-2.5 h-2.5 rounded-full bg-slate-400 inline-block shrink-0";
         statusText.className = "font-bold text-slate-600 leading-snug";
-        statusText.textContent = message || "[v5.5.3 語音待命] 可點「🎤 開始語音搜藥」，或點數量/效期格內的「🎤」念單一數字！";
+        statusText.textContent = message || "[v5.5.4 語音待命] 可點「🎤 開始語音搜藥」，或點數量/效期格內的「🎤」念單一數字！";
       }
       syncStaleVoiceStatusBar(state, message || "語音待命：點批次內 🎤 念單一數字");
       refreshFieldMicButtonsUI();
@@ -2629,7 +2635,7 @@
       const f1All = allStale.filter(e => e.batch.floor !== "3樓").length;
       const f3All = allStale.filter(e => e.batch.floor === "3樓").length;
       const subEl = document.getElementById("staleHeaderSubtitle");
-      if (subEl) subEl.textContent = `基準日 ${appState.workingDate}｜僅列出 ${cutoffStr} (含)以前之舊盤點批號（近 7 天內已盤批號不顯示）。原地儲存即同步更新原盤點資料！`;
+      if (subEl) subEl.textContent = `基準日 ${appState.workingDate}｜僅列出 ${cutoffStr} (含)以前之啟用中舊批號（近 7 天內已盤與已停用品項不顯示）。原地儲存即同步更新原盤點資料！`;
       const btnAll = document.getElementById("staleFilterBtn-ALL"), btn1F = document.getElementById("staleFilterBtn-1F"), btn3F = document.getElementById("staleFilterBtn-3F");
       if (btnAll) btnAll.textContent = `全部 (${allStale.length})`;
       if (btn1F) btn1F.textContent = `1樓 (${f1All})`;
@@ -2709,7 +2715,7 @@
                 </div>
               </div>
               <div class="mt-2.5 pt-2 border-t border-slate-100">
-                <button type="button" onclick="saveStaleBatch('${escapeQuotes(d.id)}', '${uid}')" class="w-full py-2.5 px-3 rounded-xl font-black text-xs sm:text-sm shadow-sm ${draft.isDirty ? 'bg-rose-600 hover:bg-rose-500' : 'bg-emerald-600 hover:bg-emerald-500'} text-white transition">💾 ${draft.isDirty ? '儲存修改並同步更新' : '確認無異動並更新盤點日'}（更新為 ${escapeHtml(appState.workingDate)}）</button>
+                <button type="button" id="staleSaveBtn-${uid}" onclick="saveStaleBatch('${escapeQuotes(d.id)}', '${uid}')" class="w-full py-2.5 px-3 rounded-xl font-black text-xs sm:text-sm shadow-sm ${draft.isDirty ? 'bg-rose-600 hover:bg-rose-500' : 'bg-emerald-600 hover:bg-emerald-500'} text-white transition">💾 ${draft.isDirty ? '儲存修改並同步更新' : '確認無異動並更新盤點日'}（更新為 ${escapeHtml(appState.workingDate)}）</button>
               </div>
             </div>`;
         }).join("");
@@ -2729,6 +2735,13 @@
       preserveScroll(() => renderStaleBatchesList());
     }
 
+    function updateStaleSaveButtonUI(uid, isDirty) {
+      const btn = document.getElementById(`staleSaveBtn-${uid}`);
+      if (!btn) return;
+      btn.className = `w-full py-2.5 px-3 rounded-xl font-black text-xs sm:text-sm shadow-sm ${isDirty ? 'bg-rose-600 hover:bg-rose-500' : 'bg-emerald-600 hover:bg-emerald-500'} text-white transition`;
+      btn.textContent = `💾 ${isDirty ? '儲存修改並同步更新' : '確認無異動並更新盤點日'}（更新為 ${appState.workingDate}）`;
+    }
+
     function onStaleQtyInput(drugId, uid, val, skipFloorGuard = false) {
       const draft = ensureStaleDraft(drugId, uid);
       if (!draft) return;
@@ -2739,6 +2752,7 @@
         return;
       }
       draft.qty = val; draft.isDirty = true;
+      updateStaleSaveButtonUI(uid, true);
     }
 
     function fillStaleOpenText(drugId, uid) {
@@ -2760,6 +2774,7 @@
         return;
       }
       draft.expiry = val.trim(); draft.isDirty = true;
+      updateStaleSaveButtonUI(uid, true);
       const hintEl = document.getElementById(`staleExpHint-${uid}`);
       const expInfo = parse4DigitExpiryToEndOfMonth(draft.expiry);
       if (hintEl) {
@@ -2867,7 +2882,7 @@
           countedDrugs++;
           const evals = evaluateDrugBatchesExpiryAndDepletion(d, r.batches, appState.workingDate, r.lastUpdatedDate);
           if (evals.some(e => e.isAlert)) nearExpiryDrugs++;
-          staleBatchCount += evals.filter(e => e.isOverdue7).length;
+          if (!d.isDiscontinued) staleBatchCount += evals.filter(e => e.isOverdue7).length;
           const li = evaluateLowStock(d, r.batches);
           if (li && li.isLow) lowStockDrugs++;
         }
@@ -2888,7 +2903,7 @@
         const hasRec = r?.batches?.length > 0;
         const evals = hasRec ? evaluateDrugBatchesExpiryAndDepletion(d, r.batches, appState.workingDate, r.lastUpdatedDate) : [];
         if (currentListFilter === "DONE" && !hasRec) return false;
-        if (currentListFilter === "STALE" && !evals.some(e => e.isOverdue7)) return false;
+        if (currentListFilter === "STALE" && (d.isDiscontinued || !evals.some(e => e.isOverdue7))) return false;
         if (currentListFilter === "NEAR_EXPIRY" && !evals.some(e => e.isAlert)) return false;
         if (currentListFilter === "LOW_STOCK") {
           const li = hasRec ? evaluateLowStock(d, r.batches) : null;
@@ -2927,7 +2942,7 @@
           : "";
 
         const statusTagHtml = d.isDiscontinued
-          ? `<span class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded font-bold">⏸️ 已停用（免低庫存提醒）</span>`
+          ? `<span class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded font-bold">⏸️ 已停用（免低庫存/待盤）</span>`
           : (li && li.isLow)
             ? `<span class="text-[10px] bg-red-600 text-white px-1.5 py-0.5 rounded font-bold">低庫存 ${formatNumSmart(li.monthsSupply, 2)}個月${li.onlyOpened ? "・僅開封" : ""}</span>`
             : "";
@@ -3002,7 +3017,7 @@
             detailRows.push({
               "藥品代碼": d.code, "藥品名稱": d.name, "品項狀態": statusStr, "批次序號": idx + 1, "存放樓層": ev.floor, "該批數量": ev.rawQty,
               "盤點的數量計算單位": unitStr, "效期(4碼)": ev.rawExpiry, "該批最後盤點日期": ev.batchDate,
-              "距上次盤點天數": ev.daysSinceCounted ?? "", "是否超過7天未盤點": ev.isOverdue7 ? "⏳是(7天前舊紀錄)" : "否",
+              "距上次盤點天數": ev.daysSinceCounted ?? "", "是否超過7天未盤點": d.isDiscontinued ? "⏸️已停用(免待盤)" : (ev.isOverdue7 ? "⏳是(7天前舊紀錄)" : "否"),
               "推算末效日": ev.expiryDateStr, "距末效日天數": ev.daysToExpiry ?? "",
               "近效期狀態(120天內)": ev.isExpired ? `🚨已過期(${Math.abs(ev.daysToExpiry)}天)` : (ev.isNearExpiry ? `⚠️近效期(剩${ev.daysToExpiry}天)` : "正常"),
               "藥品的月消耗量": usageVal,
@@ -3040,6 +3055,9 @@
 
           const theoInfo = getTheoryCheck(d, rec, sortedBatches);
           const lowInfo = evaluateLowStock(d, sortedBatches);
+          const refMu = parseMonthlyUsageVal(d.monthlyUsage);
+          const refThreshold = lowInfo ? lowInfo.threshold : (refMu !== null && refMu > 0 ? refMu * 2 : null);
+          const refMonthsSupply = lowInfo ? lowInfo.monthsSupply : (refMu !== null && refMu > 0 ? stats.totalNumeric / refMu : null);
           if (lowInfo && lowInfo.isLow) {
             lowStockRows.push({
               "評估基準日": refDate, "藥品代碼": d.code, "藥品名稱": d.name, "盤點的數量計算單位": unitStr,
@@ -3067,8 +3085,8 @@
             "實盤與理論差異": theoInfo ? formatNumSmart(theoInfo.diff, 2) : "",
             "差異率(相對理論剩餘)": theoInfo ? `${formatNumSmart(theoInfo.diffRatio * 100, 1)}%` : "",
             "差異警示(>25%且>1單位)": theoInfo ? (theoInfo.isAlert ? (theoInfo.diff > 0 ? "🟠高於理論(可能進貨/多算)" : "🟠低於理論(可能漏盤/多耗)") : "否") : "",
-            "安全線(2個月消耗量)": lowInfo ? formatNumSmart(lowInfo.threshold) : "",
-            "可供應月數": lowInfo ? formatNumSmart(lowInfo.monthsSupply, 2) : "",
+            "安全線(2個月消耗量)": refThreshold !== null ? formatNumSmart(refThreshold) : "",
+            "可供應月數": refMonthsSupply !== null ? formatNumSmart(refMonthsSupply, 2) : "",
             "低庫存警示": d.isDiscontinued ? "⏸️已停用(不列入低庫存)" : (lowInfo ? (lowInfo.isLow ? (lowInfo.onlyOpened ? "🔴低庫存(僅含「開」)" : "🔴低庫存") : "否") : "")
           });
 
@@ -3089,6 +3107,13 @@
           });
         }
       });
+
+      nearExpiryRows.sort((a, b) => {
+        const da = typeof a["距末效日天數"] === "number" ? a["距末效日天數"] : 999999;
+        const db = typeof b["距末效日天數"] === "number" ? b["距末效日天數"] : 999999;
+        return da - db;
+      });
+      lowStockRows.sort((a, b) => (parseFloat(a["可供應月數"]) || 0) - (parseFloat(b["可供應月數"]) || 0));
 
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detailRows.length ? detailRows : [{ "說明": "尚無已盤點明細" }]), "1_效期批號明細表");
@@ -3161,7 +3186,7 @@
       if (typeof XLSX === "undefined") { alert("Excel 元件載入中，請稍後再試。"); return; }
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(appState.drugs.map(d => ({ "藥品代碼": d.code, "藥品名稱": d.name, "盤點的數量計算單位": d.unit || "", "藥品的月消耗量": d.monthlyUsage ?? "" }))), "工作表1");
-      XLSX.writeFile(wb, "白耳鼻喉科藥品基本檔_v5.5.3.xlsx");
+      XLSX.writeFile(wb, "白耳鼻喉科藥品基本檔_v5.5.4.xlsx");
       showToast("📄 已匯出 141 筆 4 欄位藥品基本檔！");
     }
 
@@ -3197,6 +3222,7 @@
             showToast("✅ 已成功還原 JSON 備份資料！");
           }
         } catch (err) { alert("JSON 備份檔格式錯誤！"); }
+        finally { event.target.value = ""; }
       };
       reader.readAsText(file);
     }
@@ -3210,6 +3236,14 @@
     }
 
     function switchTab(tabName) {
+      if (isListeningWindowOpen) {
+        clearTimeout(autoLockTimer);
+        clearTimeout(quickStopTimer);
+        isListeningWindowOpen = false;
+        consumedRawTranscript = fullRawTranscript;
+        currentSessionDeltaRaw = "";
+        updateVoiceControlUI("IDLE", "⏹️ 切換分頁已暫停收音（常駐熱機保持中，隨時可點 🎤）");
+      }
       activeTabName = tabName;
       ["scan", "stale", "list", "manage"].forEach(t => {
         const sec = document.getElementById(`tab-${t}`);
